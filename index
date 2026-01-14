@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>実センサー可視化ツール</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .nav-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        .nav-btn {
+            background: white;
+            color: #667eea;
+            border: 3px solid transparent;
+            padding: 12px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .nav-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        
+        .nav-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: white;
+        }
+        
+        .sensor-view {
+            display: none;
+        }
+        
+        .sensor-view.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .sensor-card-large {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+        }
+        
+        .sensor-header-large {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .sensor-title-large {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .sensor-icon-large {
+            font-size: 4em;
+            margin-bottom: 10px;
+        }
+        
+        .sensor-description {
+            font-size: 1.2em;
+            color: #666;
+            margin-bottom: 20px;
+        }
+        
+        .sensor-status {
+            text-align: center;
+            font-size: 1.1em;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .sensor-value-large {
+            font-size: 4em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 30px 0;
+            text-align: center;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .sensor-unit {
+            font-size: 0.5em;
+            color: #666;
+            margin-left: 10px;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 250px;
+            margin-top: 20px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+        
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.1em;
+            margin: 10px;
+            transition: background 0.3s;
+            font-weight: bold;
+        }
+        
+        .btn:hover {
+            background: #5568d3;
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .btn-stop {
+            background: #e74c3c;
+        }
+        
+        .btn-stop:hover {
+            background: #c0392b;
+        }
+        
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        
+        .success {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        
+        .xyz-display {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 30px 0;
+        }
+        
+        .xyz-value {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .xyz-label {
+            font-size: 1em;
+            color: #666;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .xyz-num {
+            font-size: 2em;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .demo-sensor {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 30px;
+            font-size: 1.1em;
+            line-height: 1.8;
+        }
+        
+        .wave-indicator {
+            width: 100%;
+            height: 30px;
+            background: linear-gradient(90deg, #667eea, #764ba2, #667eea);
+            background-size: 200% 100%;
+            animation: wave 2s linear infinite;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+        
+        @keyframes wave {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+        
+        .control-buttons {
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 Chromebook センサー可視化ツール</h1>
+        
+        <div class="nav-buttons">
+            <button class="nav-btn active" onclick="showSensor('motion')">🔄 加速度センサー</button>
+            <button class="nav-btn" onclick="showSensor('orientation')">🌀 回転センサー</button>
+            <button class="nav-btn" onclick="showSensor('sound')">🎤 音センサー</button>
+            <button class="nav-btn" onclick="showSensor('light')">💡 光センサー</button>
+        </div>
+        
+        <!-- 加速度センサー -->
+        <div class="sensor-view active" id="motion-view">
+            <div class="sensor-card-large">
+                <div class="sensor-header-large">
+                    <div class="sensor-icon-large">📱</div>
+                    <div class="sensor-title-large">加速度センサー</div>
+                    <div class="sensor-description">Chromebookの動きや傾きを検知します</div>
+                </div>
+                
+                <div class="sensor-status" id="accelStatus">
+                    デバイスを動かして測定を開始してください
+                </div>
+                
+                <div class="control-buttons">
+                    <button class="btn" id="accelStartBtn" onclick="startAccel()">測定開始</button>
+                    <button class="btn btn-stop" id="accelStopBtn" onclick="stopAccel()" disabled>停止</button>
+                </div>
+                
+                <div class="sensor-value-large" id="accelValue">--<span class="sensor-unit">m/s²</span></div>
+                
+                <div class="xyz-display">
+                    <div class="xyz-value">
+                        <div class="xyz-label">X軸（左右）</div>
+                        <div class="xyz-num" id="accelX">--</div>
+                    </div>
+                    <div class="xyz-value">
+                        <div class="xyz-label">Y軸（前後）</div>
+                        <div class="xyz-num" id="accelY">--</div>
+                    </div>
+                    <div class="xyz-value">
+                        <div class="xyz-label">Z軸（上下）</div>
+                        <div class="xyz-num" id="accelZ">--</div>
+                    </div>
+                </div>
+                
+                <canvas id="accelChart"></canvas>
+                
+                <div class="demo-sensor">
+                    <strong>📚 学習ポイント:</strong><br>
+                    • 3軸（X, Y, Z）の加速度を同時に測定<br>
+                    • 重力加速度（9.8 m/s²）も検出<br>
+                    • Chromebookを傾けたり動かすとリアルタイムで変化<br>
+                    • スマホの画面回転などに利用される技術
+                </div>
+            </div>
+        </div>
+        
+        <!-- 回転センサー -->
+        <div class="sensor-view" id="orientation-view">
+            <div class="sensor-card-large">
+                <div class="sensor-header-large">
+                    <div class="sensor-icon-large">🌀</div>
+                    <div class="sensor-title-large">回転センサー（ジャイロ）</div>
+                    <div class="sensor-description">Chromebookの回転や向きを検知します</div>
+                </div>
+                
+                <div class="sensor-status" id="gyroStatus">
+                    デバイスを回転させて測定を開始してください
+                </div>
+                
+                <div class="control-buttons">
+                    <button class="btn" id="gyroStartBtn" onclick="startGyro()">測定開始</button>
+                    <button class="btn btn-stop" id="gyroStopBtn" onclick="stopGyro()" disabled>停止</button>
+                </div>
+                
+                <div class="sensor-value-large" id="gyroValue">--<span class="sensor-unit">°/s</span></div>
+                
+                <div class="xyz-display">
+                    <div class="xyz-value">
+                        <div class="xyz-label">α (Z軸回転)</div>
+                        <div class="xyz-num" id="gyroAlpha">--</div>
+                    </div>
+                    <div class="xyz-value">
+                        <div class="xyz-label">β (X軸回転)</div>
+                        <div class="xyz-num" id="gyroBeta">--</div>
+                    </div>
+                    <div class="xyz-value">
+                        <div class="xyz-label">γ (Y軸回転)</div>
+                        <div class="xyz-num" id="gyroGamma">--</div>
+                    </div>
+                </div>
+                
+                <canvas id="gyroChart"></canvas>
+                
+                <div class="demo-sensor">
+                    <strong>📚 学習ポイント:</strong><br>
+                    • デバイスの向きを3つの角度（α, β, γ）で表現<br>
+                    • Chromebookを回転させると角度が変化<br>
+                    • VRゲームやドローンの姿勢制御に利用<br>
+                    • 加速度センサーと組み合わせて使用
+                </div>
+            </div>
+        </div>
+        
+        <!-- 音センサー -->
+        <div class="sensor-view" id="sound-view">
+            <div class="sensor-card-large">
+                <div class="sensor-header-large">
+                    <div class="sensor-icon-large">🎤</div>
+                    <div class="sensor-title-large">音センサー（マイク）</div>
+                    <div class="sensor-description">周囲の音の大きさを検知します</div>
+                </div>
+                
+                <div class="sensor-status" id="soundStatus">
+                    マイク使用許可が必要です
+                </div>
+                
+                <div class="control-buttons">
+                    <button class="btn" id="soundStartBtn" onclick="startSound()">測定開始</button>
+                    <button class="btn btn-stop" id="soundStopBtn" onclick="stopSound()" disabled>停止</button>
+                </div>
+                
+                <div class="sensor-value-large" id="soundValue">--<span class="sensor-unit">dB</span></div>
+                
+                <div class="wave-indicator" id="soundWave" style="opacity: 0;"></div>
+                
+                <canvas id="soundChart"></canvas>
+                
+                <div class="demo-sensor">
+                    <strong>📚 学習ポイント:</strong><br>
+                    • 音の振動を電気信号に変換<br>
+                    • 音が大きいほど電圧が大きくなる<br>
+                    • デシベル（dB）で音の大きさを表す<br>
+                    • 手を叩いたり、話したりすると数値が変化
+                </div>
+            </div>
+        </div>
+        
+        <!-- 光センサー -->
+        <div class="sensor-view" id="light-view">
+            <div class="sensor-card-large">
+                <div class="sensor-header-large">
+                    <div class="sensor-icon-large">💡</div>
+                    <div class="sensor-title-large">光センサー（カメラ）</div>
+                    <div class="sensor-description">周囲の明るさを検知します</div>
+                </div>
+                
+                <div class="sensor-status" id="lightStatus">
+                    カメラ使用許可が必要です
+                </div>
+                
+                <div class="control-buttons">
+                    <button class="btn" id="lightStartBtn" onclick="startLight()">測定開始</button>
+                    <button class="btn btn-stop" id="lightStopBtn" onclick="stopLight()" disabled>停止</button>
+                </div>
+                
+                <div class="sensor-value-large" id="lightValue">--<span class="sensor-unit">明るさ</span></div>
+                
+                <div class="wave-indicator" id="lightWave" style="opacity: 0;"></div>
+                
+                <canvas id="lightChart"></canvas>
+                
+                <div class="demo-sensor">
+                    <strong>📚 学習ポイント:</strong><br>
+                    • カメラで明るさを測定<br>
+                    • CdSセンサーは明るいと抵抗が小さくなる<br>
+                    • 暗くなると抵抗が大きくなる<br>
+                    • 手で覆ったり、ライトを当てると数値が変化<br>
+                    • この原理で自動点灯ライトが作れる！
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isAccelRunning = false;
+        let isGyroRunning = false;
+        let isSoundRunning = false;
+        let isLightRunning = false;
+        
+        let audioContext = null;
+        let analyser = null;
+        let videoStream = null;
+        
+        const charts = {};
+        const maxDataPoints = 50;
+        
+        // センサー切り替え
+        function showSensor(sensorType) {
+            document.querySelectorAll('.sensor-view').forEach(view => {
+                view.classList.remove('active');
+            });
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            document.getElementById(sensorType + '-view').classList.add('active');
+            event.target.classList.add('active');
+        }
+        
+        // グラフ初期化
+        function initChart(canvasId, color) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = 250;
+            
+            charts[canvasId] = {
+                canvas: canvas,
+                ctx: ctx,
+                data: [],
+                color: color
+            };
+        }
+        
+        // グラフ描画
+        function drawChart(chartId, value) {
+            const chart = charts[chartId];
+            if (!chart) return;
+            
+            chart.data.push(value);
+            if (chart.data.length > maxDataPoints) {
+                chart.data.shift();
+            }
+            
+            const ctx = chart.ctx;
+            const canvas = chart.canvas;
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            ctx.clearRect(0, 0, width, height);
+            
+            if (chart.data.length < 2) return;
+            
+            const max = Math.max(...chart.data, 1);
+            const min = Math.min(...chart.data, 0);
+            const range = max - min || 1;
+            
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = (height / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+            
+            ctx.strokeStyle = chart.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            
+            chart.data.forEach((val, i) => {
+                const x = (i / (maxDataPoints - 1)) * width;
+                const y = height - ((val - min) / range) * height;
+                
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            
+            ctx.stroke();
+        }
+        
+        // 加速度センサー
+        function startAccel() {
+            if (isAccelRunning) return;
+            
+            if (window.DeviceMotionEvent) {
+                isAccelRunning = true;
+                document.getElementById('accelStartBtn').disabled = true;
+                document.getElementById('accelStopBtn').disabled = false;
+                document.getElementById('accelStatus').innerHTML = '<span class="success">✓ 測定中 - Chromebookを動かしてください</span>';
+                
+                window.addEventListener('devicemotion', handleAccel);
+            } else {
+                document.getElementById('accelStatus').innerHTML = '<span class="error">✗ このデバイスは加速度センサーに対応していません</span>';
+            }
+        }
+        
+        function handleAccel(event) {
+            if (!isAccelRunning) return;
+            
+            const acc = event.accelerationIncludingGravity;
+            if (acc && acc.x !== null) {
+                const x = acc.x || 0;
+                const y = acc.y || 0;
+                const z = acc.z || 0;
+                const magnitude = Math.sqrt(x ** 2 + y ** 2 + z ** 2);
+                
+                document.getElementById('accelValue').innerHTML = magnitude.toFixed(1) + '<span class="sensor-unit">m/s²</span>';
+                document.getElementById('accelX').textContent = x.toFixed(1);
+                document.getElementById('accelY').textContent = y.toFixed(1);
+                document.getElementById('accelZ').textContent = z.toFixed(1);
+                drawChart('accelChart', magnitude);
+            }
+        }
+        
+        function stopAccel() {
+            isAccelRunning = false;
+            window.removeEventListener('devicemotion', handleAccel);
+            document.getElementById('accelStartBtn').disabled = false;
+            document.getElementById('accelStopBtn').disabled = true;
+            document.getElementById('accelStatus').textContent = '測定を停止しました';
+        }
+        
+        // ジャイロセンサー
+        function startGyro() {
+            if (isGyroRunning) return;
+            
+            if (window.DeviceOrientationEvent) {
+                isGyroRunning = true;
+                document.getElementById('gyroStartBtn').disabled = true;
+                document.getElementById('gyroStopBtn').disabled = false;
+                document.getElementById('gyroStatus').innerHTML = '<span class="success">✓ 測定中 - Chromebookを回転させてください</span>';
+                
+                window.addEventListener('deviceorientation', handleGyro);
+            } else {
+                document.getElementById('gyroStatus').innerHTML = '<span class="error">✗ このデバイスは回転センサーに対応していません</span>';
+            }
+        }
+        
+        let lastAlpha = 0, lastBeta = 0, lastGamma = 0, lastTime = Date.now();
+        
+        function handleGyro(event) {
+            if (!isGyroRunning) return;
+            
+            const now = Date.now();
+            const dt = (now - lastTime) / 1000;
+            
+            if (event.alpha !== null && dt > 0) {
+                const alpha = event.alpha;
+                const beta = event.beta;
+                const gamma = event.gamma;
+                
+                const alphaRate = Math.abs((alpha - lastAlpha) / dt);
+                const betaRate = Math.abs((beta - lastBeta) / dt);
+                const gammaRate = Math.abs((gamma - lastGamma) / dt);
+                
+                const magnitude = Math.sqrt(alphaRate ** 2 + betaRate ** 2 + gammaRate ** 2);
+                
+                document.getElementById('gyroValue').innerHTML = magnitude.toFixed(1) + '<span class="sensor-unit">°/s</span>';
+                document.getElementById('gyroAlpha').textContent = alpha.toFixed(0);
+                document.getElementById('gyroBeta').textContent = beta.toFixed(0);
+                document.getElementById('gyroGamma').textContent = gamma.toFixed(0);
+                drawChart('gyroChart', magnitude);
+                
+                lastAlpha = alpha;
+                lastBeta = beta;
+                lastGamma = gamma;
+                lastTime = now;
+            }
+        }
+        
+        function stopGyro() {
+            isGyroRunning = false;
+            window.removeEventListener('deviceorientation', handleGyro);
+            document.getElementById('gyroStartBtn').disabled = false;
+            document.getElementById('gyroStopBtn').disabled = true;
+            document.getElementById('gyroStatus').textContent = '測定を停止しました';
+        }
+        
+        // 音センサー
+        async function startSound() {
+            if (isSoundRunning) return;
+            
+            try {
+                document.getElementById('soundStatus').textContent = 'マイク許可を待っています...';
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                });
+                
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                const source = audioContext.createMediaStreamSource(stream);
+                source.connect(analyser);
+                analyser.fftSize = 256;
+                analyser.smoothingTimeConstant = 0.8;
+                
+                const dataArray = new Uint8Array(analyser.frequencyBinCount);
+                
+                isSoundRunning = true;
+                document.getElementById('soundStartBtn').disabled = true;
+                document.getElementById('soundStopBtn').disabled = false;
+                document.getElementById('soundStatus').innerHTML = '<span class="success">✓ 測定中 - 音を出してください</span>';
+                
+                function updateSound() {
+                    if (!isSoundRunning) return;
+                    
+                    analyser.getByteFrequencyData(dataArray);
+                    const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+                    const db = Math.round(average);
+                    
+                    document.getElementById('soundValue').innerHTML = db + '<span class="sensor-unit">dB</span>';
+                    document.getElementById('soundWave').style.opacity = Math.min(db / 100, 1);
+                    drawChart('soundChart', db);
+                    
+                    requestAnimationFrame(updateSound);
+                }
+                
+                updateSound();
+            } catch (error) {
+                document.getElementById('soundStatus').innerHTML = '<span class="error">✗ マイク許可が必要です</span>';
+            }
+        }
+        
+        function stopSound() {
+            isSoundRunning = false;
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            document.getElementById('soundStartBtn').disabled = false;
+            document.getElementById('soundStopBtn').disabled = true;
+            document.getElementById('soundStatus').textContent = '測定を停止しました';
+        }
+        
+        // 光センサー
+        async function startLight() {
+            if (isLightRunning) return;
+            
+            try {
+                document.getElementById('lightStatus').textContent = 'カメラ許可を待っています...';
+                
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'user' }
+                });
+                
+                const video = document.createElement('video');
+                video.srcObject = videoStream;
+                video.play();
+                
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                isLightRunning = true;
+                document.getElementById('lightStartBtn').disabled = true;
+                document.getElementById('lightStopBtn').disabled = false;
+                document.getElementById('lightStatus').innerHTML = '<span class="success">✓ 測定中 - カメラを覆ったりライトを当ててください</span>';
+                
+                function analyzeLight() {
+                    if (!isLightRunning) return;
+                    
+                    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        ctx.drawImage(video, 0, 0);
+                        
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const data = imageData.data;
+                        let brightness = 0;
+                        
+                        for (let i = 0; i < data.length; i += 4) {
+                            brightness += (data[i] + data[i + 1] + data[i + 2]) / 3;
+                        }
+                        
+                        brightness = Math.round(brightness / (data.length / 4));
+                        
+                        document.getElementById('lightValue').innerHTML = brightness + '<span class="sensor-unit">明るさ</span>';
+                        document.getElementById('lightWave').style.opacity = brightness / 255;
+                        drawChart('lightChart', brightness);
+                    }
+                    
+                    requestAnimationFrame(analyzeLight);
+                }
+                
+                video.addEventListener('loadeddata', analyzeLight);
+                
+            } catch (error) {
+                document.getElementById('lightStatus').innerHTML = '<span class="error">✗ カメラ許可が必要です</span>';
+            }
+        }
+        
+        function stopLight() {
+            isLightRunning = false;
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            document.getElementById('lightStartBtn').disabled = false;
+            document.getElementById('lightStopBtn').disabled = true;
+            document.getElementById('lightStatus').textContent = '測定を停止しました';
+        }
+        
+        // 初期化
+        window.addEventListener('load', () => {
+            initChart('accelChart', '#e74c3c');
+            initChart('gyroChart', '#9b59b6');
+            initChart('soundChart', '#3498db');
+            initChart('lightChart', '#f39c12');
+        });
+    </script>
+</body>
+</html>
